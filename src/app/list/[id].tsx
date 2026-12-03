@@ -46,7 +46,7 @@ export default function ListScreen() {
       title={list.name}
       subtitle={`Liste · ${openCount(tasks, list.id)} offen`}
       onBack={back}
-      onAdd={() => router.push({ pathname: '/new', params: { list: list.id } })}
+      quickAdd={{ due: null, listId: list.id }}
       right={
         <View style={styles.headerButtons}>
           <IconButton

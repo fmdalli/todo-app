@@ -7,11 +7,11 @@ import { formatDue } from '@/lib/dates';
 import { isRepeating, repeatLabel } from '@/lib/repeat';
 import { PRIORITY_LABEL, type Task } from '@/lib/types';
 import { useStore } from '@/store/task-store';
-import { radius, space, TOUCH, type } from '@/theme/tokens';
+import { space, TOUCH, type } from '@/theme/tokens';
 import { useColors, useListColor } from '@/theme/use-theme';
 
 import { openPostpone } from './postpone-sheet';
-import { Icon, styles as ui, type IconName } from './ui';
+import { Icon, styles as ui } from './ui';
 
 /**
  * One task. Swipe right to complete, swipe left for "Morgen", "Später" and "Löschen".
@@ -35,7 +35,10 @@ export function TaskRow({ task, showList = true }: { task: Task; showList?: bool
   const listColor = useListColor(list?.color);
   const subDone = task.subtasks.filter((s) => s.done).length;
   const prioColor = done ? c.textDone : c[task.priority];
-  const due = formatDue(task.dueDate, task.dueTime, today);
+  // "Heute" is obvious on most screens, so only the time is shown for today's tasks.
+  const due =
+    task.dueDate === today ? task.dueTime ?? null : task.dueDate || task.dueTime ? formatDue(task.dueDate, task.dueTime, today) : null;
+  const showPrio = task.priority !== 'medium';
 
   const run = (fn: () => void) => {
     swipeRef.current?.close();
@@ -89,7 +92,7 @@ export function TaskRow({ task, showList = true }: { task: Task; showList?: bool
             onPress={() => run(() => deleteTask(task.id))}
             accessibilityRole="button"
             accessibilityLabel={`${task.title} löschen`}
-            style={[styles.rightAction, { backgroundColor: c.danger, borderTopRightRadius: radius.lg, borderBottomRightRadius: radius.lg }]}>
+            style={[styles.rightAction, { backgroundColor: c.danger }]}>
             <Icon name="trash" size={22} color={c.onDanger} />
             <Text style={[type.label, { color: c.onDanger }]}>Löschen</Text>
           </Pressable>
@@ -97,7 +100,7 @@ export function TaskRow({ task, showList = true }: { task: Task; showList?: bool
       )}
       containerStyle={styles.swipeContainer}
       childrenContainerStyle={{ backgroundColor: c.background }}>
-      <View style={[styles.row, { backgroundColor: c.surface, borderColor: c.border }]}>
+      <View style={[styles.row, { backgroundColor: c.background }]}>
         <Pressable
           onPress={() => tapAllowed() && toggleComplete(task.id)}
           accessibilityRole="checkbox"
@@ -108,7 +111,10 @@ export function TaskRow({ task, showList = true }: { task: Task; showList?: bool
           <View
             style={[
               styles.checkRing,
-              { borderColor: done ? c.accent : c.borderStrong, backgroundColor: done ? c.accent : 'transparent' },
+              {
+                borderColor: done ? c.accent : overdue ? c.overdue : c.borderStrong,
+                backgroundColor: done ? c.accent : 'transparent',
+              },
             ]}>
             {done ? <Icon name="checkmark" size={16} color={c.onAccent} /> : null}
           </View>
@@ -130,21 +136,29 @@ export function TaskRow({ task, showList = true }: { task: Task; showList?: bool
             if (e.nativeEvent.actionName === 'later') openPostpone(task.id);
             if (e.nativeEvent.actionName === 'delete') deleteTask(task.id);
           }}
-          style={({ pressed }) => [styles.body, pressed && ui.pressed]}>
+          style={({ pressed }) => [styles.body, { borderColor: c.separator }, pressed && ui.pressed]}>
           <Text
             style={[
-              type.bodyStrong,
+              type.taskTitle,
               { color: done ? c.textDone : c.text, textDecorationLine: done ? 'line-through' : 'none' },
             ]}>
             {task.title}
           </Text>
           <View style={styles.meta}>
-            <View style={styles.metaItem}>
-              <Icon name="calendar-outline" size={14} color={overdue ? c.overdue : c.textMuted} />
-              <Text style={[type.meta, { color: overdue ? c.overdue : c.textMuted, fontWeight: overdue ? '700' : '500' }]}>
-                {overdue ? `${due} · überfällig` : due}
-              </Text>
-            </View>
+            {due ? (
+              <View style={styles.metaItem}>
+                <Text
+                  style={[
+                    type.meta,
+                    { color: overdue ? c.overdue : done ? c.textDone : c.text, fontWeight: '700' },
+                  ]}>
+                  {overdue ? `${due} · überfällig` : due}
+                </Text>
+              </View>
+            ) : null}
+            {showPrio ? (
+              <Text style={[type.meta, { color: prioColor, fontWeight: '700' }]}>{PRIORITY_LABEL[task.priority]}</Text>
+            ) : null}
             {task.reminder !== null && task.dueDate && !done ? (
               <View style={styles.metaItem} accessibilityLabel="mit Erinnerung">
                 <Icon name="notifications-outline" size={14} color={c.textMuted} />
@@ -152,7 +166,7 @@ export function TaskRow({ task, showList = true }: { task: Task; showList?: bool
             ) : null}
             {listName && list ? (
               <View style={styles.metaItem}>
-                <Icon name={list.icon as IconName} size={14} color={done ? c.textDone : listColor.fg} />
+                <View style={[styles.dot, { backgroundColor: done ? c.textDone : listColor.fg }]} />
                 <Text style={[type.meta, { color: c.textMuted }]}>{listName}</Text>
               </View>
             ) : null}
@@ -173,50 +187,31 @@ export function TaskRow({ task, showList = true }: { task: Task; showList?: bool
           </View>
         </Pressable>
 
-        <View style={[styles.badge, { borderColor: prioColor }]}>
-          <View style={[styles.dot, { backgroundColor: prioColor }]} />
-          <Text style={[type.label, { fontSize: 12, color: prioColor }]}>{PRIORITY_LABEL[task.priority]}</Text>
-        </View>
       </View>
     </ReanimatedSwipeable>
   );
 }
 
 const styles = StyleSheet.create({
-  swipeContainer: { borderRadius: radius.lg },
+  swipeContainer: {},
   row: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: space.xs,
-    paddingVertical: 6,
-    paddingLeft: 6,
-    paddingRight: 14,
-    borderRadius: radius.lg,
-    borderWidth: 1,
+    marginLeft: -10,
   },
-  check: { width: TOUCH, height: TOUCH, alignItems: 'center', justifyContent: 'center' },
+  check: { width: TOUCH, height: TOUCH, marginTop: 4, alignItems: 'center', justifyContent: 'center' },
   checkRing: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  body: { flex: 1, minWidth: 0, gap: 6, paddingTop: 11, paddingBottom: 6 },
+  body: { flex: 1, minWidth: 0, gap: 3, paddingTop: 14, paddingBottom: 14, paddingRight: 4, borderBottomWidth: 1 },
   meta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space.md, rowGap: 4 },
   metaItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  badge: {
-    marginTop: 11,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 9,
-    paddingVertical: 3,
-    borderRadius: radius.pill,
-    borderWidth: 1.5,
-  },
-  dot: { width: 7, height: 7, borderRadius: 4 },
+  dot: { width: 8, height: 8, borderRadius: 4 },
   leftAction: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.sm,
     paddingLeft: space.xl,
-    borderRadius: radius.lg,
   },
   rightActions: { flexDirection: 'row' },
   rightAction: { width: 84, alignItems: 'center', justifyContent: 'center', gap: 4 },
