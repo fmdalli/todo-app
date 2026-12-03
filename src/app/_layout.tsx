@@ -7,6 +7,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { PostponeHost } from '@/components/postpone-sheet';
 import { UndoToast } from '@/components/undo-toast';
 import { ReminderManager } from '@/notifications/reminder-manager';
+import { WidgetSync } from '@/widgets/widget-sync';
 import { TaskStoreProvider, useStore } from '@/store/task-store';
 import { AuthProvider } from '@/sync/auth-provider';
 import { useColors, useScheme } from '@/theme/use-theme';
@@ -57,6 +58,7 @@ function App() {
       <UndoToast />
       <PostponeHost />
       <ReminderManager />
+      <WidgetSync />
     </ThemeProvider>
   );
 }

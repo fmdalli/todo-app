@@ -8,7 +8,7 @@
     "scheme": "todoapp",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon",
+      "icon": "./assets/images/icon.png",
       "bundleIdentifier": "com.fmdalli.todoapp"
     },
     "android": {
@@ -38,6 +38,36 @@
           "dark": {
             "backgroundColor": "#0B0B0F"
           }
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#1F4FE0"
+        }
+      ],
+      [
+        "expo-widgets",
+        {
+          "enableAndroid": true,
+          "widgets": [
+            {
+              "name": "TodayWidget",
+              "displayName": "Heute",
+              "description": "Deine Aufgaben für heute auf einen Blick",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium",
+                  "systemLarge"
+                ]
+              },
+              "android": {
+                "targetCellWidth": 3,
+                "targetCellHeight": 2
+              }
+            }
+          ]
         }
       ]
     ],

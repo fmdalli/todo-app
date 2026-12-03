@@ -5,6 +5,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, Card, Icon, PillGroup } from '@/components/ui';
 import { useStore, type ThemePref } from '@/store/task-store';
+import { useReminderPermission } from '@/notifications/reminder-manager';
+import { supportsActions } from '@/notifications/reminder-service';
 import { useAuth } from '@/sync/auth-provider';
 import { isCloudConfigured } from '@/sync/supabase';
 import { MAX_CONTENT_WIDTH, radius, space, type } from '@/theme/tokens';
@@ -19,7 +21,8 @@ function timeLabel(iso: string | null): string {
 export default function AccountScreen() {
   const c = useColors();
   const { session, signIn, signUp, signOut } = useAuth();
-  const { themePref, setThemePref, sync, pendingChanges, syncNow, resetLocalData } = useStore();
+  const { themePref, setThemePref, morningTime, setMorningTime, sync, pendingChanges, syncNow, resetLocalData } = useStore();
+  const { permission, ask } = useReminderPermission();
 
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [email, setEmail] = useState('');
@@ -141,6 +144,41 @@ export default function AccountScreen() {
                   />
                 </>
               )}
+            </Card>
+
+            <Card>
+              <Text style={[type.headline, { color: c.text }]}>Erinnerungen</Text>
+              <View style={styles.statusRow}>
+                <Icon
+                  name={permission === 'granted' ? 'notifications' : 'notifications-off-outline'}
+                  size={22}
+                  color={permission === 'granted' ? c.accent : c.textMuted}
+                />
+                <Text style={[type.body, { color: c.text, flex: 1 }]}>
+                  {permission === 'granted'
+                    ? 'Mitteilungen sind erlaubt.'
+                    : permission === 'denied'
+                      ? `Mitteilungen sind ausgeschaltet. Erlaube sie in den Einstellungen ${supportsActions ? 'deines Geräts' : 'deines Browsers'}.`
+                      : permission === 'unsupported'
+                        ? 'Dieses Gerät oder dieser Browser kann keine Erinnerungen anzeigen.'
+                        : 'Mitteilungen sind noch nicht erlaubt.'}
+                </Text>
+              </View>
+              {permission === 'undetermined' ? (
+                <Button label="Mitteilungen erlauben" icon="notifications-outline" onPress={ask} />
+              ) : null}
+              <PillGroup
+                label="Uhrzeit für Aufgaben ohne Uhrzeit"
+                value={morningTime}
+                onChange={setMorningTime}
+                options={['07:00', '08:00', '09:00', '10:00', '12:00'].map((t) => ({ value: t, label: `${t} Uhr` }))}
+              />
+              {!supportsActions ? (
+                <Text style={[type.meta, { color: c.textMuted }]}>
+                  Im Browser erscheinen Erinnerungen, solange die App in einem Tab offen ist. Zuverlässig auch bei
+                  geschlossener App klappt es mit der installierten Handy-App.
+                </Text>
+              ) : null}
             </Card>
 
             <Card>

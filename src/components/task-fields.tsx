@@ -94,7 +94,7 @@ export function ReminderField({
   let hint: string | null = null;
   if (!hasDate) hint = 'Wähle zuerst ein Datum, dann kann ich dich erinnern.';
   else if (value !== null && permission === 'denied')
-    hint = 'Mitteilungen sind für diese App ausgeschaltet. Du kannst sie in den Einstellungen deines Geräts erlauben.';
+    hint = `Mitteilungen sind für diese App ausgeschaltet. Du kannst sie in den Einstellungen ${supportsActions ? 'deines Geräts' : 'deines Browsers'} erlauben.`;
   else if (value !== null && permission === 'unsupported') hint = 'Dieser Browser kann keine Erinnerungen anzeigen.';
   else if (value !== null && !hasTime) hint = `Ohne Uhrzeit erinnere ich dich um ${morningTime} Uhr.`;
   else if (value !== null && !supportsActions) hint = 'Im Browser kommen Erinnerungen, solange die App in einem Tab geöffnet ist.';

@@ -15,10 +15,13 @@ import { useColors } from '@/theme/use-theme';
 
 export default function NewTaskScreen() {
   const c = useColors();
-  const params = useLocalSearchParams<{ due?: string; list?: string }>();
+  // `title`, `text` and `url` arrive when something is shared into the app (web app share target).
+  const params = useLocalSearchParams<{ due?: string; list?: string; title?: string; text?: string; url?: string }>();
   const { lists, today, addTask, ensureList } = useStore();
 
-  const [text, setText] = useState('');
+  const shared = [params.title, params.text].filter(Boolean).join(' ').trim();
+  const [text, setText] = useState(shared.replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim().slice(0, 300));
+  const sharedNotes = params.url ?? (params.text?.match(/https?:\/\/\S+/)?.[0] ?? '');
   // `undefined` = not chosen by hand, so the value recognised in the text is used.
   const [dueOverride, setDueOverride] = useState<string | null | undefined>(undefined);
   const [timeOverride, setTimeOverride] = useState<string | null | undefined>(undefined);
@@ -49,7 +52,7 @@ export default function NewTaskScreen() {
   const save = () => {
     if (!title) return;
     const finalListId = listId?.startsWith('new:') ? ensureList(listId.slice(4)) : listId;
-    addTask({ title, dueDate, dueTime: dueDate ? dueTime : null, priority, repeat, reminder: dueDate ? reminder : null, listId: finalListId });
+    addTask({ title, notes: sharedNotes, dueDate, dueTime: dueDate ? dueTime : null, priority, repeat, reminder: dueDate ? reminder : null, listId: finalListId });
     router.back();
   };
 
