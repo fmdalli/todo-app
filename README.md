@@ -74,8 +74,7 @@ Die richtige App wird mit EAS in der Cloud gebaut, ein Mac oder Android Studio i
 4. **iPhone**: braucht ein Apple-Entwicklerkonto (99 € pro Jahr).
    `npx eas-cli@latest build -p ios --profile preview` und das Gerät beim ersten Mal registrieren lassen.
 
-Für Sync in der Handy-App die beiden Supabase-Werte unter **expo.dev → Projekt → Environment variables**
-als `EXPO_PUBLIC_SUPABASE_URL` und `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` hinterlegen.
+Die Supabase-Werte kommen automatisch aus der Datei `.env`.
 
 ## Cloud-Sync mit Supabase einrichten (optional)
 
@@ -86,9 +85,9 @@ Ohne diesen Schritt speichert die App nur lokal auf dem jeweiligen Gerät.
    1. `supabase/migrations/20261130000000_init.sql`
    2. `supabase/migrations/20261203000000_reminders_colors_sharing.sql`
 3. Unter **Project Settings → API** die Project URL und den Publishable Key kopieren.
-4. `.env.example` nach `.env.local` kopieren und die beiden Werte eintragen.
-   Für die Web-Version dieselben Werte auf GitHub unter **Settings → Secrets and variables → Actions → Variables**
-   anlegen.
+4. Beide Werte in die Datei `.env` eintragen (ist bereits für das Projekt dieser App eingerichtet).
+   Sie gelten für Entwicklung, Web-Version und Handy-Builds. Beide Werte sind öffentlich gedacht;
+   den Secret Key und das Datenbank-Passwort niemals eintragen.
 5. `npm start` neu starten, in der App oben rechts auf das Profil-Symbol tippen und
    ein Konto anlegen. Bereits vorhandene Aufgaben werden in das Konto übernommen.
 

@@ -35,9 +35,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       EXPO_BASE_URL: /${{ github.event.repository.name }}
-      # Optional: set these as repository variables to turn on cloud sync in the web version.
-      EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
-      EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+      # The Supabase values come from the committed .env file.
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
