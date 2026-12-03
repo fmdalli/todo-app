@@ -4,15 +4,17 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import ReanimatedSwipeable, { SwipeDirection, type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 
 import { formatDue } from '@/lib/dates';
-import { PRIORITY_LABEL, REPEAT_LABEL, type Task } from '@/lib/types';
+import { isRepeating, repeatLabel } from '@/lib/repeat';
+import { PRIORITY_LABEL, type Task } from '@/lib/types';
 import { useStore } from '@/store/task-store';
 import { radius, space, TOUCH, type } from '@/theme/tokens';
-import { useColors } from '@/theme/use-theme';
+import { useColors, useListColor } from '@/theme/use-theme';
 
-import { Icon, styles as ui } from './ui';
+import { openPostpone } from './postpone-sheet';
+import { Icon, styles as ui, type IconName } from './ui';
 
 /**
- * One task. Swipe right to complete, swipe left for "Morgen" and "Löschen".
+ * One task. Swipe right to complete, swipe left for "Morgen", "Später" and "Löschen".
  * Screen readers get the same actions through the accessibility actions menu.
  */
 export function TaskRow({ task, showList = true }: { task: Task; showList?: boolean }) {
@@ -28,7 +30,9 @@ export function TaskRow({ task, showList = true }: { task: Task; showList?: bool
 
   const done = !!task.completedAt;
   const overdue = !done && !!task.dueDate && task.dueDate < today;
-  const listName = showList ? lists.find((l) => l.id === task.listId)?.name : undefined;
+  const list = lists.find((l) => l.id === task.listId);
+  const listName = showList ? list?.name : undefined;
+  const listColor = useListColor(list?.color);
   const subDone = task.subtasks.filter((s) => s.done).length;
   const prioColor = done ? c.textDone : c[task.priority];
   const due = formatDue(task.dueDate, task.dueTime, today);
@@ -71,6 +75,16 @@ export function TaskRow({ task, showList = true }: { task: Task; showList?: bool
               <Text style={[type.label, { color: c.accent }]}>Morgen</Text>
             </Pressable>
           ) : null}
+          {!done ? (
+            <Pressable
+              onPress={() => run(() => openPostpone(task.id))}
+              accessibilityRole="button"
+              accessibilityLabel={`${task.title} auf einen anderen Tag verschieben`}
+              style={[styles.rightAction, { backgroundColor: c.surface, borderLeftWidth: 1, borderColor: c.border }]}>
+              <Icon name="calendar-outline" size={22} color={c.text} />
+              <Text style={[type.label, { color: c.text }]}>Später</Text>
+            </Pressable>
+          ) : null}
           <Pressable
             onPress={() => run(() => deleteTask(task.id))}
             accessibilityRole="button"
@@ -107,11 +121,13 @@ export function TaskRow({ task, showList = true }: { task: Task; showList?: bool
           accessibilityActions={[
             { name: 'complete', label: done ? 'Wieder öffnen' : 'Erledigt' },
             { name: 'tomorrow', label: 'Auf morgen verschieben' },
+            { name: 'later', label: 'Auf anderen Tag verschieben' },
             { name: 'delete', label: 'Löschen' },
           ]}
           onAccessibilityAction={(e) => {
             if (e.nativeEvent.actionName === 'complete') toggleComplete(task.id);
             if (e.nativeEvent.actionName === 'tomorrow') postponeToTomorrow(task.id);
+            if (e.nativeEvent.actionName === 'later') openPostpone(task.id);
             if (e.nativeEvent.actionName === 'delete') deleteTask(task.id);
           }}
           style={({ pressed }) => [styles.body, pressed && ui.pressed]}>
@@ -129,11 +145,21 @@ export function TaskRow({ task, showList = true }: { task: Task; showList?: bool
                 {overdue ? `${due} · überfällig` : due}
               </Text>
             </View>
-            {listName ? <Text style={[type.meta, { color: c.textMuted }]}>{listName}</Text> : null}
-            {task.repeat !== 'none' ? (
+            {task.reminder !== null && task.dueDate && !done ? (
+              <View style={styles.metaItem} accessibilityLabel="mit Erinnerung">
+                <Icon name="notifications-outline" size={14} color={c.textMuted} />
+              </View>
+            ) : null}
+            {listName && list ? (
+              <View style={styles.metaItem}>
+                <Icon name={list.icon as IconName} size={14} color={done ? c.textDone : listColor.fg} />
+                <Text style={[type.meta, { color: c.textMuted }]}>{listName}</Text>
+              </View>
+            ) : null}
+            {isRepeating(task.repeat) ? (
               <View style={styles.metaItem}>
                 <Icon name="repeat" size={14} color={c.textMuted} />
-                <Text style={[type.meta, { color: c.textMuted }]}>{REPEAT_LABEL[task.repeat]}</Text>
+                <Text style={[type.meta, { color: c.textMuted }]}>{repeatLabel(task.repeat)}</Text>
               </View>
             ) : null}
             {task.subtasks.length > 0 ? (

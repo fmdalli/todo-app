@@ -1,5 +1,3 @@
-import type { Repeat } from './types.ts';
-
 /** All dates here are local calendar dates in the form `YYYY-MM-DD`. */
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -46,39 +44,6 @@ export function diffDays(a: string, b: string): number {
 export function nextMonday(s: string): string {
   const wd = weekday(s);
   return addDays(s, ((8 - wd) % 7) || 7);
-}
-
-function step(s: string, repeat: Repeat): string {
-  switch (repeat) {
-    case 'daily':
-      return addDays(s, 1);
-    case 'weekdays': {
-      let next = addDays(s, 1);
-      while (weekday(next) === 0 || weekday(next) === 6) next = addDays(next, 1);
-      return next;
-    }
-    case 'weekly':
-      return addDays(s, 7);
-    case 'monthly':
-      return addMonths(s, 1);
-    case 'yearly':
-      return addMonths(s, 12);
-    default:
-      return s;
-  }
-}
-
-/**
- * The next due date of a repeating task once it has been completed.
- * Steps forward from the old due date until the result lies after today,
- * so missed occurrences are skipped instead of piling up as overdue.
- */
-export function nextOccurrence(dueDate: string | null, repeat: Repeat, today: string): string | null {
-  if (repeat === 'none') return null;
-  let next = step(dueDate ?? today, repeat);
-  let guard = 0;
-  while (next <= today && guard++ < 1000) next = step(next, repeat);
-  return next;
 }
 
 const WEEKDAYS_SHORT = ['So.', 'Mo.', 'Di.', 'Mi.', 'Do.', 'Fr.', 'Sa.'];

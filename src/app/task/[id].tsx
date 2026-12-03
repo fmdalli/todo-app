@@ -3,11 +3,13 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { PostponeSheet } from '@/components/postpone-sheet';
 import { EmptyState } from '@/components/screen';
-import { Button, Icon, IconButton, Pill, PillGroup, styles as ui } from '@/components/ui';
-import { addDays, formatDue, formatDueDate, nextMonday } from '@/lib/dates';
-import { parseQuickAdd } from '@/lib/quick-add';
-import { PRIORITY_LABEL, REPEAT_LABEL } from '@/lib/types';
+import { DueField, ListField, ReminderField, RepeatField } from '@/components/task-fields';
+import { Button, Icon, IconButton, PillGroup, styles as ui } from '@/components/ui';
+import { addDays, formatDue, nextMonday } from '@/lib/dates';
+import { firstOccurrence, isRepeating, repeatLabel } from '@/lib/repeat';
+import { PRIORITY_LABEL } from '@/lib/types';
 import { useStore } from '@/store/task-store';
 import { MAX_CONTENT_WIDTH, radius, space, TOUCH, type } from '@/theme/tokens';
 import { useColors } from '@/theme/use-theme';
@@ -16,14 +18,13 @@ export default function TaskDetailScreen() {
   const c = useColors();
   const { id } = useLocalSearchParams<{ id: string }>();
   const store = useStore();
-  const { lists, today } = store;
+  const { today } = store;
   const task = store.tasks.find((t) => t.id === id);
 
   const [title, setTitle] = useState(task?.title ?? '');
   const [notes, setNotes] = useState(task?.notes ?? '');
   const [newSubtask, setNewSubtask] = useState('');
-  const [dateText, setDateText] = useState('');
-  const [dateError, setDateError] = useState<string | null>(null);
+  const [postponing, setPostponing] = useState(false);
 
   const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
@@ -47,19 +48,6 @@ export default function TaskDetailScreen() {
     { label: 'Nächste Woche', date: nextMonday(today) },
     { label: 'Ohne Datum', date: null },
   ];
-  const customDue = task.dueDate !== null && !dueChoices.some((d) => d.date === task.dueDate);
-
-  const applyDateText = () => {
-    if (!dateText.trim()) return;
-    const parsed = parseQuickAdd(dateText);
-    if (!parsed.dueDate && !parsed.dueTime) {
-      setDateError('Nicht erkannt. Versuche z. B. „Freitag“, „5.12.“ oder „in 3 Tagen 9 Uhr“.');
-      return;
-    }
-    update({ dueDate: parsed.dueDate ?? task.dueDate, dueTime: parsed.dueTime ?? task.dueTime });
-    setDateText('');
-    setDateError(null);
-  };
 
   const addSub = () => {
     store.addSubtask(task.id, newSubtask);
@@ -79,7 +67,7 @@ export default function TaskDetailScreen() {
               </View>
               <Text style={[type.label, { color: c.textMuted, flex: 1 }]}>
                 {formatDue(task.dueDate, task.dueTime, today)}
-                {task.repeat !== 'none' ? ` · ${REPEAT_LABEL[task.repeat]}` : ''}
+                {isRepeating(task.repeat) ? ` · ${repeatLabel(task.repeat)}` : ''}
               </Text>
               <IconButton
                 icon="trash-outline"
@@ -111,10 +99,10 @@ export default function TaskDetailScreen() {
               />
               {!done ? (
                 <Button
-                  label="Auf morgen"
+                  label="Später …"
                   icon="play-forward"
                   variant="secondary"
-                  onPress={() => store.postponeToTomorrow(task.id)}
+                  onPress={() => setPostponing(true)}
                   style={{ flex: 1 }}
                 />
               ) : null}
@@ -167,46 +155,26 @@ export default function TaskDetailScreen() {
               </View>
             </View>
 
-            {/* Due date */}
-            <View style={{ gap: space.sm }}>
-              <Text style={[type.label, { color: c.textMuted }]}>Fällig</Text>
-              <View style={styles.wrapRow}>
-                {dueChoices.map((d) => (
-                  <Pill
-                    key={d.label}
-                    label={d.label}
-                    selected={!customDue && task.dueDate === d.date}
-                    onPress={() => update({ dueDate: d.date, dueTime: d.date ? task.dueTime : null })}
-                  />
-                ))}
-                {customDue && task.dueDate ? (
-                  <Pill label={formatDueDate(task.dueDate, today)} selected icon="calendar-outline" onPress={() => {}} />
-                ) : null}
-              </View>
-              <View style={styles.inputRow}>
-                <TextInput
-                  value={dateText}
-                  onChangeText={(t) => {
-                    setDateText(t);
-                    setDateError(null);
-                  }}
-                  onSubmitEditing={applyDateText}
-                  placeholder="Anderes Datum, z. B. Freitag 9 Uhr"
-                  placeholderTextColor={c.textMuted}
-                  accessibilityLabel="Anderes Datum oder Uhrzeit eingeben"
-                  returnKeyType="done"
-                  style={[inputStyle, { flex: 1 }]}
-                />
-                <IconButton icon="checkmark" label="Datum übernehmen" onPress={applyDateText} />
-              </View>
-              {dateError ? <Text style={[type.meta, { color: c.danger }]}>{dateError}</Text> : null}
-              {task.dueTime ? (
-                <View style={styles.row}>
-                  <Text style={[type.meta, { color: c.textMuted, flex: 1 }]}>Uhrzeit: {task.dueTime} Uhr</Text>
-                  <Button label="Uhrzeit entfernen" variant="secondary" onPress={() => update({ dueTime: null })} style={styles.small} />
-                </View>
-              ) : null}
-            </View>
+            <DueField
+              date={task.dueDate}
+              time={task.dueTime}
+              chips={dueChoices}
+              onChange={(dueDate, dueTime) =>
+                update({
+                  dueDate,
+                  dueTime,
+                  // Setting a time for the first time turns on a reminder at that time.
+                  ...(dueTime && !task.dueTime && task.reminder === null ? { reminder: 0 } : null),
+                })
+              }
+            />
+
+            <ReminderField
+              value={task.reminder}
+              onChange={(reminder) => update({ reminder })}
+              hasDate={task.dueDate !== null}
+              hasTime={task.dueTime !== null}
+            />
 
             <PillGroup
               label="Priorität"
@@ -215,24 +183,19 @@ export default function TaskDetailScreen() {
               options={(['high', 'medium', 'low'] as const).map((p) => ({ value: p, label: PRIORITY_LABEL[p] }))}
             />
 
-            <View style={{ gap: space.sm }}>
-              <Text style={[type.label, { color: c.textMuted }]}>Liste</Text>
-              <View style={styles.wrapRow}>
-                <Pill label="Keine" selected={task.listId === null} onPress={() => update({ listId: null })} />
-                {lists.map((l) => (
-                  <Pill key={l.id} label={l.name} selected={task.listId === l.id} onPress={() => update({ listId: l.id })} />
-                ))}
-              </View>
-            </View>
+            <ListField value={task.listId} onChange={(listId) => update({ listId })} />
 
-            <PillGroup
-              label="Wiederholen"
+            <RepeatField
               value={task.repeat}
-              onChange={(repeat) => update({ repeat, dueDate: task.dueDate ?? (repeat !== 'none' ? today : null) })}
-              options={(['none', 'daily', 'weekdays', 'weekly', 'monthly', 'yearly'] as const).map((r) => ({
-                value: r,
-                label: REPEAT_LABEL[r],
-              }))}
+              onChange={(repeat) =>
+                update({
+                  repeat,
+                  dueDate:
+                    repeat !== 'none' && (!task.dueDate || repeat.startsWith('days:') || repeat.startsWith('monthday:') || repeat === 'weekdays')
+                      ? firstOccurrence(repeat, task.dueDate ?? today)
+                      : task.dueDate,
+                })
+              }
             />
 
             <View style={{ gap: 6 }}>
@@ -253,6 +216,7 @@ export default function TaskDetailScreen() {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+      <PostponeSheet taskId={postponing ? task.id : null} onClose={() => setPostponing(false)} />
     </SafeAreaView>
   );
 }

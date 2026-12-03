@@ -3,15 +3,15 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { DueField, ListField, ReminderField, RepeatField } from '@/components/task-fields';
 import { Button, Icon, Pill, PillGroup } from '@/components/ui';
-import { addDays, formatDue, formatDueDate, nextMonday } from '@/lib/dates';
+import { addDays, formatDue, nextMonday } from '@/lib/dates';
 import { parseQuickAdd } from '@/lib/quick-add';
-import { PRIORITY_LABEL, REPEAT_LABEL, type Priority, type Repeat } from '@/lib/types';
+import { firstOccurrence, repeatLabel } from '@/lib/repeat';
+import { PRIORITY_LABEL, type Priority, type Repeat } from '@/lib/types';
 import { useStore } from '@/store/task-store';
 import { MAX_CONTENT_WIDTH, radius, space, type } from '@/theme/tokens';
 import { useColors } from '@/theme/use-theme';
-
-type DueChoice = 'today' | 'tomorrow' | 'nextweek' | 'none';
 
 export default function NewTaskScreen() {
   const c = useColors();
@@ -21,6 +21,8 @@ export default function NewTaskScreen() {
   const [text, setText] = useState('');
   // `undefined` = not chosen by hand, so the value recognised in the text is used.
   const [dueOverride, setDueOverride] = useState<string | null | undefined>(undefined);
+  const [timeOverride, setTimeOverride] = useState<string | null | undefined>(undefined);
+  const [reminderOverride, setReminderOverride] = useState<number | null | undefined>(undefined);
   const [prioOverride, setPrioOverride] = useState<Priority | undefined>(undefined);
   const [listOverride, setListOverride] = useState<string | null | undefined>(undefined);
   const [repeatOverride, setRepeatOverride] = useState<Repeat | undefined>(undefined);
@@ -28,25 +30,26 @@ export default function NewTaskScreen() {
   const parsed = parseQuickAdd(text, new Date(), lists.map((l) => l.name));
   const defaultList = lists.some((l) => l.id === params.list) ? (params.list as string) : null;
 
-  const dueDate = dueOverride !== undefined ? dueOverride : parsed.dueDate ?? (params.due === 'today' ? today : null);
+  const dueDate = dueOverride !== undefined ? dueOverride : parsed.dueDate ?? (params.due && /^\d{4}-\d{2}-\d{2}$/.test(params.due) ? params.due : params.due === 'today' ? today : null);
+  const dueTime = timeOverride !== undefined ? timeOverride : parsed.dueTime;
+  const reminder = reminderOverride !== undefined ? reminderOverride : dueTime ? 0 : null;
   const priority = prioOverride ?? parsed.priority ?? 'medium';
   const repeat = repeatOverride ?? parsed.repeat ?? 'none';
   const parsedListId = parsed.listName ? lists.find((l) => l.name === parsed.listName)?.id ?? `new:${parsed.listName}` : undefined;
   const listId = listOverride !== undefined ? listOverride : parsedListId ?? defaultList;
   const title = parsed.title || text.trim();
 
-  const dueChoices: { value: DueChoice; label: string; date: string | null }[] = [
-    { value: 'today', label: 'Heute', date: today },
-    { value: 'tomorrow', label: 'Morgen', date: addDays(today, 1) },
-    { value: 'nextweek', label: 'Nächste Woche', date: nextMonday(today) },
-    { value: 'none', label: 'Ohne Datum', date: null },
+  const dueChoices = [
+    { label: 'Heute', date: today },
+    { label: 'Morgen', date: addDays(today, 1) },
+    { label: 'Nächste Woche', date: nextMonday(today) },
+    { label: 'Ohne Datum', date: null },
   ];
-  const customDue = dueDate !== null && !dueChoices.some((d) => d.date === dueDate);
 
   const save = () => {
     if (!title) return;
     const finalListId = listId?.startsWith('new:') ? ensureList(listId.slice(4)) : listId;
-    addTask({ title, dueDate, dueTime: parsed.dueTime, priority, repeat, listId: finalListId });
+    addTask({ title, dueDate, dueTime: dueDate ? dueTime : null, priority, repeat, reminder: dueDate ? reminder : null, listId: finalListId });
     router.back();
   };
 
@@ -92,7 +95,7 @@ export default function NewTaskScreen() {
                     parsed.dueDate || parsed.dueTime ? formatDue(parsed.dueDate, parsed.dueTime, today) : null,
                     parsed.priority ? `Priorität ${PRIORITY_LABEL[parsed.priority]}` : null,
                     parsed.listName ? `Liste ${parsed.listName}${parsedListId?.startsWith('new:') ? ' (neu)' : ''}` : null,
-                    parsed.repeat ? REPEAT_LABEL[parsed.repeat] : null,
+                    parsed.repeat ? repeatLabel(parsed.repeat) : null,
                   ]
                     .filter(Boolean)
                     .join(' · ')}
@@ -100,18 +103,17 @@ export default function NewTaskScreen() {
               </View>
             ) : null}
 
-            <View style={{ gap: space.sm }}>
-              <Text style={[type.label, { color: c.textMuted }]}>Fällig</Text>
-              <View style={styles.wrapRow}>
-                {dueChoices.map((d) => (
-                  <Pill key={d.value} label={d.label} selected={!customDue && d.date === dueDate} onPress={() => setDueOverride(d.date)} />
-                ))}
-                {customDue && dueDate ? <Pill label={formatDueDate(dueDate, today)} selected onPress={() => {}} icon="calendar-outline" /> : null}
-              </View>
-              {parsed.dueTime ? (
-                <Text style={[type.meta, { color: c.textMuted }]}>Uhrzeit: {parsed.dueTime} Uhr</Text>
-              ) : null}
-            </View>
+            <DueField
+              date={dueDate}
+              time={dueTime}
+              chips={dueChoices}
+              onChange={(d, t) => {
+                setDueOverride(d);
+                setTimeOverride(t);
+              }}
+            />
+
+            <ReminderField value={reminder} onChange={setReminderOverride} hasDate={dueDate !== null} hasTime={dueTime !== null} />
 
             <PillGroup
               label="Priorität"
@@ -120,25 +122,20 @@ export default function NewTaskScreen() {
               options={(['high', 'medium', 'low'] as const).map((p) => ({ value: p, label: PRIORITY_LABEL[p] }))}
             />
 
-            <View style={{ gap: space.sm }}>
-              <Text style={[type.label, { color: c.textMuted }]}>Liste</Text>
-              <View style={styles.wrapRow}>
-                <Pill label="Keine" selected={listId === null} onPress={() => setListOverride(null)} />
-                {lists.map((l) => (
-                  <Pill key={l.id} label={l.name} selected={listId === l.id} onPress={() => setListOverride(l.id)} />
-                ))}
-                {listId?.startsWith('new:') ? <Pill label={`${listId.slice(4)} (neu)`} selected onPress={() => {}} /> : null}
-              </View>
-            </View>
+            <ListField
+              value={listId}
+              onChange={setListOverride}
+              extra={listId?.startsWith('new:') ? <Pill label={`${listId.slice(4)} (neu)`} selected onPress={() => {}} /> : null}
+            />
 
-            <PillGroup
-              label="Wiederholen"
+            <RepeatField
               value={repeat}
-              onChange={setRepeatOverride}
-              options={(['none', 'daily', 'weekdays', 'weekly', 'monthly', 'yearly'] as const).map((r) => ({
-                value: r,
-                label: REPEAT_LABEL[r],
-              }))}
+              onChange={(r) => {
+                setRepeatOverride(r);
+                if (r !== 'none' && (dueDate === null || r.startsWith('days:') || r.startsWith('monthday:') || r === 'weekdays')) {
+                  setDueOverride(firstOccurrence(r, dueDate ?? today));
+                }
+              }}
             />
 
             <Button label="Aufgabe hinzufügen" icon="add" onPress={save} disabled={!title} />

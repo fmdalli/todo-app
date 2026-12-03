@@ -11,7 +11,9 @@ import {
 } from 'react';
 import { AppState, Platform } from 'react-native';
 
-import { addDays, formatDueDate, nextOccurrence, todayISO } from '@/lib/dates';
+import { addDays, formatDueDate, todayISO } from '@/lib/dates';
+import { DEFAULT_MORNING_TIME } from '@/lib/reminders';
+import { nextOccurrence } from '@/lib/repeat';
 import type { Priority, Repeat, Subtask, SyncMeta, Task, TaskList } from '@/lib/types';
 import { useAuth } from '@/sync/auth-provider';
 import { listFromRow, listToRow, mergeRemote, taskFromRow, taskToRow, type ListRow, type TaskRow } from '@/sync/mapping';
@@ -24,6 +26,8 @@ interface PersistedState {
   lists: TaskList[];
   tasks: Task[];
   themePref: ThemePref;
+  /** Reminder time for tasks that have a date but no time, `HH:MM`. */
+  morningTime: string;
   /** Server cursor: everything changed after this has not been pulled yet. */
   lastPulledAt: string | null;
 }
@@ -49,7 +53,35 @@ export interface NewTask {
   dueTime?: string | null;
   priority?: Priority;
   repeat?: Repeat;
+  /** Minutes before the due time; defaults to "at the due time" when a time is set. */
+  reminder?: number | null;
   subtasks?: Subtask[];
+}
+
+export interface ListStyle {
+  color?: string;
+  icon?: string;
+}
+
+const DEFAULT_LIST_STYLES: Record<string, Required<ListStyle>> = {
+  privat: { color: 'blue', icon: 'home-outline' },
+  arbeit: { color: 'orange', icon: 'briefcase-outline' },
+  einkauf: { color: 'green', icon: 'cart-outline' },
+};
+const COLOR_CYCLE = ['blue', 'green', 'orange', 'purple', 'teal', 'pink', 'red', 'gray'];
+
+function defaultListStyle(name: string, index: number): Required<ListStyle> {
+  return DEFAULT_LIST_STYLES[name.trim().toLowerCase()] ?? { color: COLOR_CYCLE[index % COLOR_CYCLE.length], icon: 'folder-outline' };
+}
+
+/** Fills in fields that were added after the data was first saved. */
+function upgrade(s: PersistedState): PersistedState {
+  return {
+    ...s,
+    morningTime: s.morningTime ?? DEFAULT_MORNING_TIME,
+    lists: s.lists.map((l, i) => (l.color && l.icon ? l : { ...defaultListStyle(l.name, i), ...l })),
+    tasks: s.tasks.map((t) => (t.reminder === undefined ? { ...t, reminder: t.dueTime ? 0 : null } : t)),
+  };
 }
 
 const STORAGE_KEY = 'todo-app/state/v1';
@@ -63,9 +95,14 @@ function touch<T extends SyncMeta>(record: T, patch: Partial<T> = {}): T {
 function initialState(): PersistedState {
   const ts = now();
   const meta = () => ({ id: newId(), ownerId: null, createdAt: ts, updatedAt: ts, deletedAt: null, dirty: true });
-  const lists: TaskList[] = ['Privat', 'Arbeit', 'Einkauf'].map((name, i) => ({ ...meta(), name, position: i }));
+  const lists: TaskList[] = ['Privat', 'Arbeit', 'Einkauf'].map((name, i) => ({
+    ...meta(),
+    name,
+    position: i,
+    ...defaultListStyle(name, i),
+  }));
   const today = todayISO();
-  const base = { notes: '', listId: lists[0].id, dueDate: today, dueTime: null, repeat: 'none' as const, completedAt: null };
+  const base = { notes: '', listId: lists[0].id, dueDate: today, dueTime: null, repeat: 'none', reminder: null, completedAt: null };
   const tasks: Task[] = [
     { ...meta(), ...base, title: 'Nach rechts wischen, um eine Aufgabe abzuhaken', priority: 'medium', subtasks: [], position: 0 },
     { ...meta(), ...base, title: 'Nach links wischen: auf morgen schieben oder löschen', priority: 'low', subtasks: [], position: 1 },
@@ -81,7 +118,7 @@ function initialState(): PersistedState {
       ],
     },
   ];
-  return { version: 1, lists, tasks, themePref: 'system', lastPulledAt: null };
+  return { version: 1, lists, tasks, themePref: 'system', morningTime: DEFAULT_MORNING_TIME, lastPulledAt: null };
 }
 
 interface StoreValue {
@@ -89,6 +126,9 @@ interface StoreValue {
   lists: TaskList[];
   tasks: Task[];
   themePref: ThemePref;
+  morningTime: string;
+  /** Signed-in Supabase user, `null` when only local. */
+  userId: string | null;
   today: string;
   sync: SyncStatus;
   pendingChanges: number;
@@ -98,20 +138,28 @@ interface StoreValue {
   updateTask: (id: string, patch: Partial<Omit<Task, keyof SyncMeta>>) => void;
   toggleComplete: (id: string) => void;
   postponeToTomorrow: (id: string) => void;
+  /** Moves a task to another day (keeps the time). */
+  postpone: (id: string, date: string | null) => void;
   deleteTask: (id: string) => void;
   addSubtask: (taskId: string, title: string) => void;
   toggleSubtask: (taskId: string, subtaskId: string) => void;
   removeSubtask: (taskId: string, subtaskId: string) => void;
 
-  addList: (name: string) => string;
+  addList: (name: string, style?: ListStyle) => string;
   /** Returns the id of the list with this name, creating it when needed. */
   ensureList: (name: string) => string;
   renameList: (id: string, name: string) => void;
+  styleList: (id: string, style: ListStyle) => void;
+  /** Moves a list to a new place in the order. */
+  moveList: (id: string, toIndex: number) => void;
   deleteList: (id: string) => void;
+  /** Removes a list and its tasks from this device only (after leaving a shared list). */
+  forgetList: (id: string) => void;
 
   undoLast: () => void;
   dismissUndo: () => void;
   setThemePref: (pref: ThemePref) => void;
+  setMorningTime: (time: string) => void;
   syncNow: () => Promise<void>;
   resetLocalData: () => Promise<void>;
 }
@@ -137,7 +185,7 @@ export function TaskStoreProvider({ children }: { children: ReactNode }) {
     AsyncStorage.getItem(STORAGE_KEY)
       .then((raw) => {
         const parsed = raw ? (JSON.parse(raw) as PersistedState) : null;
-        setState(parsed?.version === 1 ? parsed : initialState());
+        setState(parsed?.version === 1 ? upgrade(parsed) : initialState());
       })
       .catch(() => setState(initialState()));
   }, []);
@@ -239,13 +287,50 @@ export function TaskStoreProvider({ children }: { children: ReactNode }) {
       // 3. Push local changes.
       const dirtyLists = snap.lists.filter((l) => l.dirty);
       const dirtyTasks = snap.tasks.filter((t) => t.dirty);
-      if (dirtyLists.length) {
-        const { error } = await supabase.from('lists').upsert(dirtyLists.map((l) => listToRow(l, userId)));
+      //    Own records are upserted. Records of shared lists that belong to
+      //    someone else can only be updated (an upsert would be checked
+      //    against the insert rule, which only allows own rows).
+      const own = <T extends SyncMeta>(r: T) => !r.ownerId || r.ownerId === userId;
+      const ownLists = dirtyLists.filter(own);
+      const ownTasks = dirtyTasks.filter(own);
+      if (ownLists.length) {
+        const { error } = await supabase.from('lists').upsert(ownLists.map((l) => listToRow(l, userId)));
         if (error) throw error;
       }
-      if (dirtyTasks.length) {
-        const { error } = await supabase.from('tasks').upsert(dirtyTasks.map((t) => taskToRow(t, userId)));
+      if (ownTasks.length) {
+        const { error } = await supabase.from('tasks').upsert(ownTasks.map((t) => taskToRow(t, userId)));
         if (error) throw error;
+      }
+      for (const l of dirtyLists.filter((r) => !own(r))) {
+        const { owner_id: _o, id: _i, created_at: _c, ...row } = listToRow(l, userId);
+        const { error } = await supabase.from('lists').update(row).eq('id', l.id);
+        if (error) throw error;
+      }
+      for (const t of dirtyTasks.filter((r) => !own(r))) {
+        const { owner_id: _o, id: _i, created_at: _c, ...row } = taskToRow(t, userId);
+        const { error } = await supabase.from('tasks').update(row).eq('id', t.id);
+        if (error) throw error;
+      }
+
+      // 3b. Shared lists this user can no longer see (removed from the list
+      //     by its owner) are removed from this device.
+      const foreign = snap.lists.filter((l) => l.ownerId && l.ownerId !== userId);
+      if (foreign.length) {
+        const { data, error } = await supabase.from('lists').select('id').in('id', foreign.map((l) => l.id));
+        if (error) throw error;
+        const visible = new Set((data ?? []).map((r: { id: string }) => r.id));
+        const gone = new Set(foreign.filter((l) => !visible.has(l.id)).map((l) => l.id));
+        if (gone.size) {
+          setState((s) =>
+            s
+              ? {
+                  ...s,
+                  lists: s.lists.filter((l) => !gone.has(l.id)),
+                  tasks: s.tasks.filter((t) => !(t.listId && gone.has(t.listId) && t.ownerId !== userId)),
+                }
+              : s,
+          );
+        }
       }
 
       // 4. Mark what was uploaded as clean, unless it changed again meanwhile.
@@ -292,6 +377,8 @@ export function TaskStoreProvider({ children }: { children: ReactNode }) {
     lists: (state?.lists ?? []).filter((l) => !l.deletedAt).sort((a, b) => a.position - b.position),
     tasks: (state?.tasks ?? []).filter((t) => !t.deletedAt),
     themePref: state?.themePref ?? 'system',
+    morningTime: state?.morningTime ?? DEFAULT_MORNING_TIME,
+    userId,
     today,
     sync: userId && supabase ? sync : { ...sync, state: 'local' },
     pendingChanges,
@@ -315,6 +402,7 @@ export function TaskStoreProvider({ children }: { children: ReactNode }) {
           dueTime: input.dueTime ?? null,
           priority: input.priority ?? 'medium',
           repeat: input.repeat ?? 'none',
+          reminder: input.reminder !== undefined ? input.reminder : input.dueTime ? 0 : null,
           completedAt: null,
           subtasks: input.subtasks ?? [],
           position: s.tasks.reduce((max, t) => Math.max(max, t.position), 0) + 1,
@@ -349,6 +437,13 @@ export function TaskStoreProvider({ children }: { children: ReactNode }) {
       mapTask(id, (t) => touch(t, { dueDate: addDays(todayISO(), 1) }));
     },
 
+    postpone(id, date) {
+      const task = findTask(id);
+      if (!task) return;
+      remember(date ? `Verschoben auf ${formatDueDate(date, todayISO())}` : 'Datum entfernt', [task]);
+      mapTask(id, (t) => touch(t, { dueDate: date, dueTime: date ? t.dueTime : null }));
+    },
+
     deleteTask(id) {
       const task = findTask(id);
       if (!task) return;
@@ -375,25 +470,30 @@ export function TaskStoreProvider({ children }: { children: ReactNode }) {
       mapTask(taskId, (t) => touch(t, { subtasks: t.subtasks.filter((st) => st.id !== subtaskId) }));
     },
 
-    addList(name) {
+    addList(name, style) {
       const ts = now();
       const id = newId();
-      mutate((s) => ({
-        ...s,
-        lists: [
-          ...s.lists,
-          {
-            id,
-            ownerId: userId,
-            createdAt: ts,
-            updatedAt: ts,
-            deletedAt: null,
-            dirty: true,
-            name: name.trim(),
-            position: s.lists.reduce((max, l) => Math.max(max, l.position), -1) + 1,
-          },
-        ],
-      }));
+      mutate((s) => {
+        const live = s.lists.filter((l) => !l.deletedAt);
+        return {
+          ...s,
+          lists: [
+            ...s.lists,
+            {
+              id,
+              ownerId: userId,
+              createdAt: ts,
+              updatedAt: ts,
+              deletedAt: null,
+              dirty: true,
+              name: name.trim(),
+              position: s.lists.reduce((max, l) => Math.max(max, l.position), -1) + 1,
+              ...defaultListStyle(name, live.length),
+              ...style,
+            },
+          ],
+        };
+      });
       return id;
     },
 
@@ -407,6 +507,35 @@ export function TaskStoreProvider({ children }: { children: ReactNode }) {
     renameList(id, name) {
       if (!name.trim()) return;
       mutate((s) => ({ ...s, lists: s.lists.map((l) => (l.id === id ? touch(l, { name: name.trim() }) : l)) }));
+    },
+
+    styleList(id, style) {
+      mutate((s) => ({ ...s, lists: s.lists.map((l) => (l.id === id ? touch(l, style) : l)) }));
+    },
+
+    moveList(id, toIndex) {
+      mutate((s) => {
+        const ordered = s.lists.filter((l) => !l.deletedAt).sort((a, b) => a.position - b.position);
+        const from = ordered.findIndex((l) => l.id === id);
+        if (from < 0) return s;
+        const target = Math.max(0, Math.min(ordered.length - 1, toIndex));
+        if (target === from) return s;
+        const [moved] = ordered.splice(from, 1);
+        ordered.splice(target, 0, moved);
+        const pos = new Map(ordered.map((l, i) => [l.id, i]));
+        return {
+          ...s,
+          lists: s.lists.map((l) => (pos.has(l.id) && pos.get(l.id) !== l.position ? touch(l, { position: pos.get(l.id)! }) : l)),
+        };
+      });
+    },
+
+    forgetList(id) {
+      mutate((s) => ({
+        ...s,
+        lists: s.lists.filter((l) => l.id !== id),
+        tasks: s.tasks.filter((t) => t.listId !== id),
+      }));
     },
 
     deleteList(id) {
@@ -443,10 +572,18 @@ export function TaskStoreProvider({ children }: { children: ReactNode }) {
       mutate((s) => ({ ...s, themePref: pref }));
     },
 
+    setMorningTime(time) {
+      mutate((s) => ({ ...s, morningTime: time }));
+    },
+
     syncNow,
 
     async resetLocalData() {
-      const fresh = { ...initialState(), themePref: stateRef.current?.themePref ?? 'system' };
+      const fresh = {
+        ...initialState(),
+        themePref: stateRef.current?.themePref ?? 'system',
+        morningTime: stateRef.current?.morningTime ?? DEFAULT_MORNING_TIME,
+      };
       setState(fresh);
       setUndo(null);
       await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(fresh));

@@ -6,6 +6,8 @@ export interface ListRow {
   owner_id: string;
   name: string;
   position: number;
+  color?: string;
+  icon?: string;
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
@@ -22,6 +24,7 @@ export interface TaskRow {
   due_time: string | null;
   priority: Priority;
   repeat: Repeat;
+  reminder_minutes?: number | null;
   completed_at: string | null;
   subtasks: Subtask[];
   position: number;
@@ -37,6 +40,8 @@ export function listToRow(l: TaskList, ownerId: string): ListRow {
     owner_id: l.ownerId ?? ownerId,
     name: l.name,
     position: l.position,
+    color: l.color,
+    icon: l.icon,
     created_at: l.createdAt,
     updated_at: l.updatedAt,
     deleted_at: l.deletedAt,
@@ -49,6 +54,8 @@ export function listFromRow(r: ListRow): TaskList {
     ownerId: r.owner_id,
     name: r.name,
     position: r.position,
+    color: r.color ?? 'blue',
+    icon: r.icon ?? 'folder-outline',
     createdAt: r.created_at,
     updatedAt: r.updated_at,
     deletedAt: r.deleted_at,
@@ -67,6 +74,7 @@ export function taskToRow(t: Task, ownerId: string): TaskRow {
     due_time: t.dueTime,
     priority: t.priority,
     repeat: t.repeat,
+    reminder_minutes: t.reminder,
     completed_at: t.completedAt,
     subtasks: t.subtasks,
     position: t.position,
@@ -88,6 +96,7 @@ export function taskFromRow(r: TaskRow): Task {
     dueTime: r.due_time ? r.due_time.slice(0, 5) : null,
     priority: r.priority,
     repeat: r.repeat,
+    reminder: r.reminder_minutes ?? null,
     completedAt: r.completed_at,
     subtasks: Array.isArray(r.subtasks) ? r.subtasks : [],
     position: r.position,

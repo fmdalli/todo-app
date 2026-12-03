@@ -4,7 +4,9 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { PostponeHost } from '@/components/postpone-sheet';
 import { UndoToast } from '@/components/undo-toast';
+import { ReminderManager } from '@/notifications/reminder-manager';
 import { TaskStoreProvider, useStore } from '@/store/task-store';
 import { AuthProvider } from '@/sync/auth-provider';
 import { useColors, useScheme } from '@/theme/use-theme';
@@ -51,6 +53,8 @@ function App() {
         <Stack.Screen name="account" options={{ presentation: 'modal' }} />
       </Stack>
       <UndoToast />
+      <PostponeHost />
+      <ReminderManager />
     </ThemeProvider>
   );
 }

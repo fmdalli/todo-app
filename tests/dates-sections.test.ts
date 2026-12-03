@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { addMonths, formatDue, nextOccurrence } from '../src/lib/dates.ts';
+import { addMonths, formatDue } from '../src/lib/dates.ts';
+import { nextOccurrence } from '../src/lib/repeat.ts';
 import { allSections, todaySections } from '../src/lib/sections.ts';
 import type { Task } from '../src/lib/types.ts';
 
@@ -40,7 +41,7 @@ function task(partial: Partial<Task>): Task {
   return {
     id: `t${n}`, ownerId: null, createdAt: '', updatedAt: '', deletedAt: null, dirty: false,
     title: `Task ${n}`, notes: '', listId: null, dueDate: null, dueTime: null, priority: 'medium',
-    repeat: 'none', completedAt: null, subtasks: [], position: n, ...partial,
+    repeat: 'none', reminder: null, completedAt: null, subtasks: [], position: n, ...partial,
   };
 }
 

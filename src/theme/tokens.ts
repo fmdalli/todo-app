@@ -68,3 +68,27 @@ export const TOUCH = 44;
 
 /** Content width on large screens (web, tablets). */
 export const MAX_CONTENT_WIDTH = 720;
+
+/**
+ * Colours for lists. `fg` is used for icons and small accents on `soft`
+ * (and on the normal surface), both reach at least 4.5:1.
+ */
+export const LIST_COLORS = {
+  blue: { name: 'Blau', light: { fg: '#1F4FE0', soft: '#E8EEFF' }, dark: { fg: '#7EA2FF', soft: '#1E2742' } },
+  green: { name: 'Grün', light: { fg: '#15803D', soft: '#DCFCE7' }, dark: { fg: '#4ADE80', soft: '#12301F' } },
+  orange: { name: 'Orange', light: { fg: '#C2410C', soft: '#FFEDD5' }, dark: { fg: '#FF9F5A', soft: '#3A2412' } },
+  red: { name: 'Rot', light: { fg: '#B42318', soft: '#FEE4E2' }, dark: { fg: '#FF8A80', soft: '#3A1715' } },
+  purple: { name: 'Lila', light: { fg: '#7E22CE', soft: '#F3E8FF' }, dark: { fg: '#C084FC', soft: '#2C1A3F' } },
+  pink: { name: 'Pink', light: { fg: '#BE185D', soft: '#FCE7F3' }, dark: { fg: '#F472B6', soft: '#3A1529' } },
+  teal: { name: 'Türkis', light: { fg: '#0F766E', soft: '#CCFBF1' }, dark: { fg: '#2DD4BF', soft: '#0F2E2B' } },
+  gray: { name: 'Grau', light: { fg: '#4B5563', soft: '#E5E7EB' }, dark: { fg: '#B4B8C0', soft: '#2E3038' } },
+} as const;
+
+export type ListColor = keyof typeof LIST_COLORS;
+export const LIST_COLOR_KEYS = Object.keys(LIST_COLORS) as ListColor[];
+
+export const LIST_ICONS = [
+  'folder-outline', 'home-outline', 'briefcase-outline', 'cart-outline', 'heart-outline', 'barbell-outline',
+  'book-outline', 'airplane-outline', 'gift-outline', 'cash-outline', 'paw-outline', 'construct-outline',
+  'school-outline', 'people-outline', 'star-outline', 'leaf-outline',
+] as const;
