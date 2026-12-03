@@ -109,7 +109,7 @@ function initialState(): PersistedState {
     {
       ...meta(),
       ...base,
-      title: 'Plus antippen und „Zahnarzt morgen 10 Uhr !hoch“ ausprobieren',
+      title: 'Unten „Zahnarzt morgen 10 Uhr !hoch“ eintippen',
       priority: 'high',
       position: 2,
       subtasks: [

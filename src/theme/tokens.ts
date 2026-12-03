@@ -5,8 +5,12 @@
  */
 export const palette = {
   light: {
-    background: '#F6F7F9',
+    background: '#FFFFFF',
     surface: '#FFFFFF',
+    /** Hairline between task rows. */
+    separator: '#E6E8EC',
+    /** Filled input fields (quick-add bar, search). */
+    field: '#F1F3F6',
     text: '#0B0B0F',
     textMuted: '#4B5563',
     textDone: '#6B7280',
@@ -27,6 +31,8 @@ export const palette = {
   dark: {
     background: '#0B0B0F',
     surface: '#18181D',
+    separator: '#24262D',
+    field: '#1C1D23',
     text: '#F4F4F5',
     textMuted: '#B4B8C0',
     textDone: '#8A8F98',
@@ -53,14 +59,15 @@ export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24, xxxl: 32 }
 export const radius = { sm: 10, md: 14, lg: 16, xl: 20, pill: 999 } as const;
 
 export const type = {
-  largeTitle: { fontSize: 32, lineHeight: 38, fontWeight: '800' as const, letterSpacing: -0.5 },
+  largeTitle: { fontSize: 34, lineHeight: 40, fontWeight: '800' as const, letterSpacing: -0.8 },
   title: { fontSize: 22, lineHeight: 28, fontWeight: '800' as const },
   headline: { fontSize: 17, lineHeight: 22, fontWeight: '700' as const },
   body: { fontSize: 16, lineHeight: 21, fontWeight: '500' as const },
   bodyStrong: { fontSize: 16, lineHeight: 21, fontWeight: '600' as const },
+  taskTitle: { fontSize: 17, lineHeight: 23, fontWeight: '600' as const },
   meta: { fontSize: 13, lineHeight: 18, fontWeight: '500' as const },
   label: { fontSize: 13, lineHeight: 18, fontWeight: '700' as const },
-  sectionTitle: { fontSize: 13, lineHeight: 18, fontWeight: '700' as const, letterSpacing: 0.8, textTransform: 'uppercase' as const },
+  sectionTitle: { fontSize: 14, lineHeight: 20, fontWeight: '800' as const },
 } as const;
 
 /** Minimum size for anything tappable. */

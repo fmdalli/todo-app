@@ -20,15 +20,16 @@ export default function TabLayout() {
         tabBarInactiveTintColor: c.textMuted,
         tabBarStyle: {
           backgroundColor: c.surface,
-          borderTopColor: c.border,
-          ...(Platform.OS === 'web' ? { height: 64, paddingTop: 6, paddingBottom: 8 } : null),
+          borderTopColor: c.separator,
+          ...(Platform.OS === 'web' ? { height: 70, paddingTop: 6, paddingBottom: 12 } : null),
         },
         tabBarLabelStyle: { fontSize: 12, fontWeight: '700' },
       }}>
       <Tabs.Screen name="index" options={{ title: 'Heute', tabBarIcon: tabIcon('sunny-outline') }} />
       <Tabs.Screen name="upcoming" options={{ title: 'Demnächst', tabBarIcon: tabIcon('calendar-outline') }} />
-      <Tabs.Screen name="all" options={{ title: 'Alle', tabBarIcon: tabIcon('checkbox-outline') }} />
-      <Tabs.Screen name="lists" options={{ title: 'Listen', tabBarIcon: tabIcon('grid-outline') }} />
+      <Tabs.Screen name="lists" options={{ title: 'Listen', tabBarIcon: tabIcon('list-outline') }} />
+      {/* "Alle Aufgaben" is reached from the Listen tab, so the bar keeps three clear entries. */}
+      <Tabs.Screen name="all" options={{ title: 'Alle', href: null }} />
     </Tabs>
   );
 }

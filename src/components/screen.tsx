@@ -1,21 +1,26 @@
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useStore } from '@/store/task-store';
 import { MAX_CONTENT_WIDTH, space, type } from '@/theme/tokens';
 import { useColors } from '@/theme/use-theme';
 
+import { QuickAddBar, type QuickAddDefaults } from './quick-add-bar';
 import { Icon, IconButton, styles as ui } from './ui';
 
-/** Page frame shared by all main screens: big title, scrolling content and the add button. */
+/**
+ * Page frame shared by all main screens: big title, scrolling content and either the
+ * quick-add bar at the bottom (`quickAdd`) or a round add button (`onAdd`).
+ */
 export function Screen({
   title,
   subtitle,
   children,
   onBack,
   onAdd,
+  quickAdd,
   headerExtra,
   right,
 }: {
@@ -24,13 +29,17 @@ export function Screen({
   children: ReactNode;
   onBack?: () => void;
   onAdd?: () => void;
+  quickAdd?: QuickAddDefaults;
   headerExtra?: ReactNode;
   right?: ReactNode;
 }) {
   const c = useColors();
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={[styles.root, { backgroundColor: c.background }]}>
-      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+      <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView
+        contentContainerStyle={[styles.scroll, quickAdd ? { paddingBottom: space.xxxl } : null]}
+        keyboardShouldPersistTaps="handled">
         <View style={styles.column}>
           <View style={styles.headerRow}>
             {onBack ? (
@@ -44,14 +53,26 @@ export function Screen({
                 {title}
               </Text>
             </View>
-            {right ?? <AccountButton />}
+            {right ?? <HeaderButtons />}
           </View>
           {headerExtra}
           <View style={{ gap: space.xxl }}>{children}</View>
         </View>
       </ScrollView>
-      {onAdd ? <Fab onPress={onAdd} /> : null}
+      {quickAdd ? <QuickAddBar {...quickAdd} /> : onAdd ? <Fab onPress={onAdd} /> : null}
+      </KeyboardAvoidingView>
     </SafeAreaView>
+  );
+}
+
+/** Default header buttons: search and account. */
+export function HeaderButtons({ children }: { children?: ReactNode }) {
+  return (
+    <View style={styles.headerButtons}>
+      {children}
+      <IconButton icon="search" label="Suchen" onPress={() => router.push('/search')} bordered={false} />
+      <AccountButton />
+    </View>
   );
 }
 
@@ -80,7 +101,6 @@ export function AccountButton() {
       accessibilityLabel={label}
       style={({ pressed }) => [
         ui.iconButton,
-        { borderWidth: 1.5, borderColor: c.border, backgroundColor: c.surface },
         pressed && ui.pressed,
       ]}>
       <Icon name={icon} size={22} color={sync.state === 'error' ? c.overdue : c.text} />
@@ -115,8 +135,9 @@ export function EmptyState({ title, text }: { title: string; text: string }) {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   scroll: { paddingHorizontal: space.xl, paddingTop: space.lg, paddingBottom: 140 },
-  column: { width: '100%', maxWidth: MAX_CONTENT_WIDTH, alignSelf: 'center', gap: space.lg },
-  headerRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 56 },
+  column: { width: '100%', maxWidth: MAX_CONTENT_WIDTH, alignSelf: 'center', gap: space.md },
+  headerRow: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm, minHeight: 56 },
+  headerButtons: { flexDirection: 'row', alignItems: 'center', gap: 2, marginRight: -8 },
   fab: {
     position: 'absolute',
     right: space.xl,

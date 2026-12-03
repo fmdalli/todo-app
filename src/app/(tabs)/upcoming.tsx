@@ -32,7 +32,7 @@ export default function UpcomingScreen() {
     <Screen
       title="Demnächst"
       subtitle={weekTotal === 1 ? '1 Aufgabe in den nächsten 7 Tagen' : `${weekTotal} Aufgaben in den nächsten 7 Tagen`}
-      onAdd={() => addFor(mode === 'month' ? day : today)}
+      quickAdd={{ due: mode === 'month' ? day : today }}
       headerExtra={
         <PillGroup
           label="Ansicht"
