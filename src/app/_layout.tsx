@@ -50,6 +50,8 @@ function App() {
         <Stack.Screen name="new" options={{ presentation: 'modal' }} />
         <Stack.Screen name="task/[id]" />
         <Stack.Screen name="list/[id]" />
+        <Stack.Screen name="search" />
+        <Stack.Screen name="archive" />
         <Stack.Screen name="account" options={{ presentation: 'modal' }} />
       </Stack>
       <UndoToast />

@@ -1,6 +1,6 @@
 import { useState, useSyncExternalStore } from 'react';
 
-import { addDays, addMonths, formatDueDate, nextMonday } from '@/lib/dates';
+import { addDays, addMonths, formatShortDate, nextMonday } from '@/lib/dates';
 import { nextWeekday } from '@/lib/quick-add';
 import { useStore } from '@/store/task-store';
 
@@ -35,7 +35,7 @@ export function PostponeSheet({ taskId, onClose }: { taskId: string | null; onCl
             key={o.label}
             icon={o.icon}
             label={o.label}
-            detail={o.date ? formatDueDate(o.date, today) : undefined}
+            detail={o.date ? formatShortDate(o.date, today) : undefined}
             onPress={() => choose(o.date)}
           />
         ))}

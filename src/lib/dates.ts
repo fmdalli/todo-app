@@ -79,3 +79,10 @@ export function formatDue(dueDate: string | null, dueTime: string | null, today:
   const label = formatDueDate(dueDate, today);
   return dueTime ? `${label}, ${dueTime}` : label;
 }
+
+/** "Fr., 4. Dez." (with the year when it is not the current one) */
+export function formatShortDate(s: string, today: string): string {
+  const d = fromISODate(s);
+  const base = `${WEEKDAYS_SHORT[d.getDay()]}, ${d.getDate()}. ${MONTHS_SHORT[d.getMonth()]}`;
+  return d.getFullYear() === fromISODate(today).getFullYear() ? base : `${base} ${d.getFullYear()}`;
+}

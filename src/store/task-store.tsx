@@ -141,6 +141,8 @@ interface StoreValue {
   /** Moves a task to another day (keeps the time). */
   postpone: (id: string, date: string | null) => void;
   deleteTask: (id: string) => void;
+  /** Deletes all finished tasks (with undo). */
+  deleteCompleted: () => void;
   addSubtask: (taskId: string, title: string) => void;
   toggleSubtask: (taskId: string, subtaskId: string) => void;
   removeSubtask: (taskId: string, subtaskId: string) => void;
@@ -449,6 +451,17 @@ export function TaskStoreProvider({ children }: { children: ReactNode }) {
       if (!task) return;
       remember('Aufgabe gelöscht', [task]);
       mapTask(id, (t) => touch(t, { deletedAt: now() }));
+    },
+
+    deleteCompleted() {
+      const s = stateRef.current;
+      if (!s) return;
+      const done = s.tasks.filter((t) => t.completedAt && !t.deletedAt);
+      if (!done.length) return;
+      remember(done.length === 1 ? '1 erledigte Aufgabe gelöscht' : `${done.length} erledigte Aufgaben gelöscht`, done);
+      const ids = new Set(done.map((t) => t.id));
+      const ts = now();
+      mutate((st) => ({ ...st, tasks: st.tasks.map((t) => (ids.has(t.id) ? touch(t, { deletedAt: ts }) : t)) }));
     },
 
     addSubtask(taskId, title) {

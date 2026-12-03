@@ -4,7 +4,7 @@ import { describe, it } from 'node:test';
 
 import { addMonths, formatDue } from '../src/lib/dates.ts';
 import { nextOccurrence } from '../src/lib/repeat.ts';
-import { allSections, todaySections } from '../src/lib/sections.ts';
+import { allSections, archiveSections, countsByDate, searchSections, todaySections, upcomingDays } from '../src/lib/sections.ts';
 import type { Task } from '../src/lib/types.ts';
 
 const TODAY = '2026-11-29'; // a Sunday
@@ -68,5 +68,38 @@ describe('sections', () => {
     const s = allSections(tasks, TODAY);
     assert.deepEqual(s.map((x) => x.key), ['overdue', 'today', 'tomorrow', 'later', 'none']);
     assert.ok(!s.some((x) => x.tasks.some((t) => t.title === 'deleted' || t.title === 'done today')));
+  });
+});
+
+describe('search, archive and upcoming', () => {
+  const tasks = [
+    task({ title: 'Über-Weisung Miete', notes: 'Konto prüfen', dueDate: '2026-12-01' }),
+    task({ title: 'Brot', subtasks: [{ id: 's', title: 'Vollkorn', done: false }], listId: 'l1' }),
+    task({ title: 'Alte Steuer', completedAt: new Date(2026, 9, 3, 12).toISOString() }),
+    task({ title: 'Gestern fertig', completedAt: new Date(2026, 10, 28, 12).toISOString() }),
+    task({ title: 'Heute fertig', completedAt: new Date(2026, 10, 29, 9).toISOString() }),
+    task({ title: 'Vor 3 Tagen', completedAt: new Date(2026, 10, 26, 9).toISOString() }),
+  ];
+  const lists = [{ id: 'l1', name: 'Einkauf' }];
+
+  it('finds words in title, notes, subtasks and list name, ignoring accents', () => {
+    const titles = (q: string) => searchSections(tasks, lists, q).flatMap((s) => s.tasks.map((t) => t.title));
+    assert.deepEqual(titles('uber miete'), ['Über-Weisung Miete']);
+    assert.deepEqual(titles('konto'), ['Über-Weisung Miete']);
+    assert.deepEqual(titles('vollkorn'), ['Brot']);
+    assert.deepEqual(titles('einkauf'), ['Brot']);
+    assert.deepEqual(titles('steuer'), ['Alte Steuer']);
+    assert.deepEqual(titles('   '), []);
+  });
+
+  it('groups finished tasks by when they were finished', () => {
+    const s = archiveSections(tasks, TODAY);
+    assert.deepEqual(s.map((x) => x.title), ['Heute', 'Gestern', 'Letzte 7 Tage', 'Oktober 2026']);
+  });
+
+  it('lists the next days including free ones', () => {
+    const days = upcomingDays(tasks, TODAY, 3);
+    assert.deepEqual(days.map((d) => [d.date, d.tasks.length]), [['2026-11-29', 0], ['2026-11-30', 0], ['2026-12-01', 1]]);
+    assert.deepEqual(countsByDate(tasks), { '2026-12-01': 1 });
   });
 });

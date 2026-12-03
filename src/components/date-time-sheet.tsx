@@ -67,7 +67,7 @@ export function Calendar({
       </View>
       <View style={styles.week}>
         {WEEK_HEADER.map((d) => (
-          <Text key={d} style={[type.label, styles.cell, { color: c.textMuted, textAlign: 'center' }]}>
+          <Text key={d} style={[type.label, styles.headCell, { color: c.textMuted }]}>
             {d}
           </Text>
         ))}
@@ -297,6 +297,7 @@ const styles = StyleSheet.create({
   week: { flexDirection: 'row' },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   cell: { width: `${100 / 7}%`, alignItems: 'center', minHeight: TOUCH + 4, justifyContent: 'center' },
+  headCell: { width: `${100 / 7}%`, textAlign: 'center' },
   day: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   mark: { width: 5, height: 5, borderRadius: 3, marginTop: 1 },
   stepperRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.md },

@@ -87,8 +87,24 @@ export const LIST_COLORS = {
 export type ListColor = keyof typeof LIST_COLORS;
 export const LIST_COLOR_KEYS = Object.keys(LIST_COLORS) as ListColor[];
 
-export const LIST_ICONS = [
-  'folder-outline', 'home-outline', 'briefcase-outline', 'cart-outline', 'heart-outline', 'barbell-outline',
-  'book-outline', 'airplane-outline', 'gift-outline', 'cash-outline', 'paw-outline', 'construct-outline',
-  'school-outline', 'people-outline', 'star-outline', 'leaf-outline',
-] as const;
+/** Icons a list can have, with a German name for screen readers. */
+export const LIST_ICON_NAMES = {
+  'folder-outline': 'Ordner',
+  'home-outline': 'Haus',
+  'briefcase-outline': 'Aktentasche',
+  'cart-outline': 'Einkaufswagen',
+  'heart-outline': 'Herz',
+  'barbell-outline': 'Sport',
+  'book-outline': 'Buch',
+  'airplane-outline': 'Reise',
+  'gift-outline': 'Geschenk',
+  'cash-outline': 'Geld',
+  'paw-outline': 'Haustier',
+  'construct-outline': 'Werkzeug',
+  'school-outline': 'Schule',
+  'people-outline': 'Familie',
+  'star-outline': 'Stern',
+  'leaf-outline': 'Garten',
+} as const;
+
+export const LIST_ICONS = Object.keys(LIST_ICON_NAMES) as (keyof typeof LIST_ICON_NAMES)[];

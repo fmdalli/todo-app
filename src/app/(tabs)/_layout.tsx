@@ -26,6 +26,7 @@ export default function TabLayout() {
         tabBarLabelStyle: { fontSize: 12, fontWeight: '700' },
       }}>
       <Tabs.Screen name="index" options={{ title: 'Heute', tabBarIcon: tabIcon('sunny-outline') }} />
+      <Tabs.Screen name="upcoming" options={{ title: 'Demnächst', tabBarIcon: tabIcon('calendar-outline') }} />
       <Tabs.Screen name="all" options={{ title: 'Alle', tabBarIcon: tabIcon('checkbox-outline') }} />
       <Tabs.Screen name="lists" options={{ title: 'Listen', tabBarIcon: tabIcon('grid-outline') }} />
     </Tabs>
